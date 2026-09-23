@@ -1,0 +1,77 @@
+# TalentMail 本地多域名网关
+# mail.talenting.test  → 邮箱前端 + API
+# auth.talenting.test  → Auth Center（独立 compose，经宿主机 8000）
+
+{
+	admin off
+	auto_https off
+}
+
+mail.talenting.test {
+	tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
+	encode gzip zstd
+
+	@static path /_nuxt/* /icons/* /favicon.ico /logo.png /manifest.webmanifest /sw.js
+	header @static Cache-Control "public, max-age=86400"
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy backend:8000 {
+			transport http {
+				dial_timeout 10s
+				response_header_timeout 30s
+				read_timeout 60s
+				write_timeout 60s
+			}
+		}
+	}
+
+	@websockets {
+		header Connection *Upgrade*
+		header Upgrade websocket
+	}
+	reverse_proxy @websockets frontend:3000
+
+	reverse_proxy /* frontend:3000 {
+		transport http {
+			dial_timeout 10s
+			response_header_timeout 30s
+			read_timeout 60s
+			write_timeout 60s
+		}
+	}
+}
+
+auth.talenting.test {
+	tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Auth Center 是独立 compose，宿主机映射 8000
+	reverse_proxy host.docker.internal:8000 {
+		transport http {
+			dial_timeout 10s
+			response_header_timeout 30s
+			read_timeout 60s
+			write_timeout 60s
+		}
+	}
+}
+
+# 兼容裸域名 / 邮件主机名
+talenting.test, maillink.talenting.test {
+	tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
+	redir https://mail.talenting.test{uri} 302
+}

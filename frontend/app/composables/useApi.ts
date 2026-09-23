@@ -39,15 +39,18 @@ export const useApi = () => {
       }
 
       // 处理 401 未授权错误 - Token 失效
+      // 注意：未登录时对受限接口的 401（如 /billing/subscription）只是「没带票」，
+      // 不是会话过期；若在这里清 token/跳登录，会把刚完成的 SSO 会话误杀。
       if (error?.response?.status === 401 || error?.statusCode === 401) {
-        // 清除失效的 token
-        token.value = null
-        // 带返回 URL 跳转到登录页 + Toast 提示
-        if (import.meta.client) {
-          const toast = useToast()
-          toast.warning('登录已过期，请重新登录')
-          const returnUrl = router.currentRoute.value.fullPath
-          router.push(returnUrl !== '/login' ? `/login?redirect=${encodeURIComponent(returnUrl)}` : '/login')
+        const hadToken = !!token.value
+        if (hadToken) {
+          token.value = null
+          if (import.meta.client) {
+            const toast = useToast()
+            toast.warning('登录已过期，请重新登录')
+            const returnUrl = router.currentRoute.value.fullPath
+            router.push(returnUrl !== '/login' ? `/login?redirect=${encodeURIComponent(returnUrl)}` : '/login')
+          }
         }
       }
 

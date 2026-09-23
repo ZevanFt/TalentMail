@@ -50,6 +50,13 @@ export const useBackground = () => {
 
   // 检查订阅权限
   const checkSubscription = async (): Promise<boolean> => {
+    const token = useCookie('token')
+    // 未登录不要打订阅接口，避免 401 误触发全局登出
+    if (!token.value) {
+      canUseBackground.value = false
+      subscriptionChecked.value = true
+      return false
+    }
     try {
       const status = await getSubscriptionStatus()
       
